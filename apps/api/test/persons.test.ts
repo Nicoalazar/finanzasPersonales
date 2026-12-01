@@ -68,6 +68,18 @@ describe("pagos → reintegros", () => {
     expect((await call("POST", `/api/persons/${camila}/payments`, { date: "2026-04-11", amount: 5, accountId: "nope" })).statusCode).toBe(400);
     expect((await call("POST", `/api/persons/${camila}/payments`, { date: "2026-04-11", amount: -5, accountId: bank })).statusCode).toBe(400);
   });
+
+  it("marca como saldados los meses pasados que los pagos ya cubren (del más viejo al más nuevo)", async () => {
+    const detail = async (asOf: string) => (await call("GET", `/api/persons/${camila}?asOf=${asOf}`)).json();
+    const flags = (d: any) => d.months.map((m: any) => [m.month, m.settled]);
+    // pagó 100 de los 3.500 de abril: nada saldado
+    expect(flags(await detail("2026-05"))).toEqual([["2026-04", false], ["2026-05", false], ["2026-06", false]]);
+    const id = (await call("POST", `/api/persons/${camila}/payments`, { date: "2026-05-02", amount: 3400, accountId: bank })).json().id;
+    expect(flags(await detail("2026-05"))).toEqual([["2026-04", true], ["2026-05", false], ["2026-06", false]]);
+    // los meses futuros nunca se marcan, aunque el pago alcance
+    expect(flags(await detail("2026-03")).every(([, s]: any) => !s)).toBe(true);
+    await call("DELETE", `/api/persons/${camila}/payments/${id}`);
+  });
 });
 
 describe("vencimiento editado del resumen", () => {

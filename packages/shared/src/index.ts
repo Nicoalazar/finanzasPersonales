@@ -8,3 +8,4 @@ export * from "./domain/salary.js";
 export * from "./domain/investments.js";
 export * from "./domain/sharedForm.js";
 export * from "./domain/projection.js";
+export * from "./domain/persons.js";

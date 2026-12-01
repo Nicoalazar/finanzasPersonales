@@ -41,6 +41,7 @@ function Detail({ id }: { id: string }) {
   const owe = charge.direction === "I_OWE";
   const payIn = pay.direction === "IN";
   const [showCharge, setShowCharge] = useState(false);
+  const [showSettled, setShowSettled] = useState(false);
   const [error, setError] = useState("");
   const now = currentMonth();
 
@@ -51,6 +52,8 @@ function Detail({ id }: { id: string }) {
   };
 
   if (!d) return <p className="text-sm text-muted">Cargando…</p>;
+  const settledCount = d.months.filter((m) => m.settled).length;
+  const visibleMonths = showSettled ? d.months : d.months.filter((m) => !m.settled);
   return (
     <div className="space-y-4">
       {error && <p role="alert" className="rounded bg-neg-soft p-2 text-sm text-neg">{error}</p>}
@@ -112,10 +115,19 @@ function Detail({ id }: { id: string }) {
           </form>
         )}
         {d.months.length === 0 && <p className="card p-4 text-sm text-muted">Sin deudas registradas. Asignale una parte al cargar una compra con tarjeta, o cargá un cargo o lo que pagó por vos.</p>}
-        {d.months.map((m) => (
-          <div key={m.month} className={`card ${m.month > now ? "opacity-70" : ""}`}>
+        {settledCount > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+            <span>{settledCount === 1 ? "1 mes saldado" : `${settledCount} meses saldados`}{!showSettled && (settledCount === 1 ? " (oculto)" : " (ocultos)")}</span>
+            <button type="button" className="link text-xs" aria-expanded={showSettled} onClick={() => setShowSettled((v) => !v)}>
+              {showSettled ? "Ocultar saldados" : "Ver saldados"}
+            </button>
+          </div>
+        )}
+        {d.months.length > 0 && visibleMonths.length === 0 && <p className="card p-4 text-sm text-pos">Todo saldado.</p>}
+        {visibleMonths.map((m) => (
+          <div key={m.month} className={`card ${m.month > now || m.settled ? "opacity-70" : ""}`}>
             <div className="flex justify-between gap-3 border-b px-4 py-2 text-sm font-medium">
-              <span>{monthLabel(m.month)}{m.month > now && " · próximo"}</span><span className={m.total < 0 ? "text-neg" : ""}>{formatMoney(m.total)}</span>
+              <span>{monthLabel(m.month)}{m.month > now && " · próximo"}{m.settled && <span className="font-normal text-pos"> · saldado</span>}</span><span className={m.total < 0 ? "text-neg" : ""}>{formatMoney(m.total)}</span>
             </div>
             {m.lines.map((l, i) => (
               <div key={i} className="flex items-center gap-2 py-1.5 pl-4 pr-2 text-sm">
