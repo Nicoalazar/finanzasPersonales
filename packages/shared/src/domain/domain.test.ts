@@ -223,3 +223,21 @@ describe("compras en dólares", () => {
     expect(purchaseInput.safeParse({ ...base, shares: [share(50), share(50, "PERCENT", "p2")] }).success).toBe(true);
   });
 });
+
+import { settledMonths } from "./persons.js";
+
+describe("meses saldados con una persona", () => {
+  const ms = [{ month: "2026-10", cents: 1000 }, { month: "2026-11", cents: 2000 }, { month: "2026-12", cents: 500 }, { month: "2027-01", cents: 500 }];
+  it("los pagos cubren del mes más viejo al más nuevo", () => {
+    expect([...settledMonths(ms, 3000, "2026-12")]).toEqual(["2026-10", "2026-11"]);
+    expect([...settledMonths(ms, 2999, "2026-12")]).toEqual(["2026-10"]);
+    expect([...settledMonths(ms, 0, "2026-12")]).toEqual([]);
+  });
+  it("no marca meses futuros aunque estén pagados por adelantado", () => {
+    expect([...settledMonths(ms, 4000, "2026-12")]).toEqual(["2026-10", "2026-11", "2026-12"]);
+  });
+  it("también cuando le debo yo", () => {
+    const debts = [{ month: "2026-10", cents: -1000 }, { month: "2026-11", cents: -2000 }];
+    expect([...settledMonths(debts, -1000, "2026-12")]).toEqual(["2026-10"]);
+  });
+});

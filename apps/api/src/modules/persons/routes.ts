@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import {
-  asOfQuery, fromCents, personChargeInput, personInput, personPaymentInput, toCents,
+  asOfQuery, fromCents, personChargeInput, personInput, personPaymentInput, settledMonths, toCents,
   type PersonDetailDto, type PersonDto, type PersonMonthDto, type PersonSummaryDto,
 } from "@finanzas/shared";
 import { prisma } from "../../plugins/db.js";
@@ -41,17 +41,19 @@ export async function personRoutes(app: FastifyInstance) {
     const asOf = q.asOf ?? currentMonth();
     const [rows, payments] = await Promise.all([accruals(person.id), prisma.personPayment.findMany({ where: { personId: person.id }, include: { transaction: { select: { accountId: true } } }, orderBy: { date: "desc" } })]);
 
-    const byMonth = new Map<string, PersonMonthDto & { cents: number }>();
+    const byMonth = new Map<string, Omit<PersonMonthDto, "settled"> & { cents: number }>();
     for (const r of rows) {
       const m = byMonth.get(r.month) ?? { month: r.month, total: 0, lines: [], cents: 0 };
       m.cents += r.cents;
       m.lines.push(r.line);
       byMonth.set(r.month, m);
     }
-    const months = [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)).map(({ cents, ...m }) => ({ ...m, total: fromCents(cents) }));
+    const sorted = [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month));
     const accrued = rows.filter((r) => r.month <= asOf).reduce((a, r) => a + r.cents, 0);
     const upcoming = rows.filter((r) => r.month > asOf).reduce((a, r) => a + r.cents, 0);
     const paid = (await netPaymentsCents(person.id)).get(person.id) ?? 0;
+    const settled = settledMonths(sorted, paid, asOf);
+    const months = sorted.map(({ cents, ...m }) => ({ ...m, total: fromCents(cents), settled: settled.has(m.month) }));
     const detail: PersonDetailDto = {
       personId: person.id, name: person.name, accrued: fromCents(accrued), paid: fromCents(paid), balance: fromCents(accrued - paid), upcoming: fromCents(upcoming),
       months,

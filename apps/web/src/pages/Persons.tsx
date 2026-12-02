@@ -51,6 +51,31 @@ function Detail({ id }: { id: string }) {
   };
 
   if (!d) return <p className="text-sm text-muted">Cargando…</p>;
+  const pending = d.months.filter((m) => !m.settled);
+  const settled = d.months.filter((m) => m.settled);
+
+  const monthCard = (m: (typeof d.months)[number], inner = false) => (
+    <div key={m.month} className={`${inner ? "rounded border" : "card"} ${m.month > now ? "opacity-70" : ""}`}>
+      <div className="flex justify-between gap-3 border-b px-4 py-2 text-sm font-medium">
+        <span>{monthLabel(m.month)}{m.month > now && " · próximo"}</span><span className={m.total < 0 ? "text-neg" : ""}>{formatMoney(m.total)}</span>
+      </div>
+      {m.lines.map((l, i) => (
+        <div key={i} className="flex items-center gap-2 py-1.5 pl-4 pr-2 text-sm">
+          <div className="min-w-0 flex-1">
+            <div className="truncate">{l.description}</div>
+            <div className="text-xs text-muted">{l.source}{l.kind !== "RECURRING" && ` · cuota ${l.number}/${l.count}`}
+              {l.estimated && <span className="text-warn" title="Consumo en USD: usa la cotización estimada hasta que se cargue la del resumen"> · estimado</span>}</div>
+          </div>
+          <span className={`shrink-0 tabular-nums ${l.amount < 0 ? "text-neg" : ""}`}>{formatMoney(l.amount)}</span>
+          {l.kind !== "CHARGE" && l.kind !== "DEBT" && <span className="w-8 shrink-0" aria-hidden />}
+          {(l.kind === "CHARGE" || l.kind === "DEBT") && (
+            <button className={iconBtnDanger} aria-label="Eliminar cargo" title="Elimina el cargo completo"
+              onClick={() => confirm(`¿Eliminar el cargo "${l.description}" completo?`) && guard(() => delCharge.mutateAsync(l.refId))()}>✕</button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
   return (
     <div className="space-y-4">
       {error && <p role="alert" className="rounded bg-neg-soft p-2 text-sm text-neg">{error}</p>}
@@ -112,28 +137,18 @@ function Detail({ id }: { id: string }) {
           </form>
         )}
         {d.months.length === 0 && <p className="card p-4 text-sm text-muted">Sin deudas registradas. Asignale una parte al cargar una compra con tarjeta, o cargá un cargo o lo que pagó por vos.</p>}
-        {d.months.map((m) => (
-          <div key={m.month} className={`card ${m.month > now ? "opacity-70" : ""}`}>
-            <div className="flex justify-between gap-3 border-b px-4 py-2 text-sm font-medium">
-              <span>{monthLabel(m.month)}{m.month > now && " · próximo"}</span><span className={m.total < 0 ? "text-neg" : ""}>{formatMoney(m.total)}</span>
-            </div>
-            {m.lines.map((l, i) => (
-              <div key={i} className="flex items-center gap-2 py-1.5 pl-4 pr-2 text-sm">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate">{l.description}</div>
-                  <div className="text-xs text-muted">{l.source}{l.kind !== "RECURRING" && ` · cuota ${l.number}/${l.count}`}
-                    {l.estimated && <span className="text-warn" title="Consumo en USD: usa la cotización estimada hasta que se cargue la del resumen"> · estimado</span>}</div>
-                </div>
-                <span className={`shrink-0 tabular-nums ${l.amount < 0 ? "text-neg" : ""}`}>{formatMoney(l.amount)}</span>
-                {l.kind !== "CHARGE" && l.kind !== "DEBT" && <span className="w-8 shrink-0" aria-hidden />}
-                {(l.kind === "CHARGE" || l.kind === "DEBT") && (
-                  <button className={iconBtnDanger} aria-label="Eliminar cargo" title="Elimina el cargo completo"
-                    onClick={() => confirm(`¿Eliminar el cargo "${l.description}" completo?`) && guard(() => delCharge.mutateAsync(l.refId))()}>✕</button>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
+        {d.months.length > 0 && pending.length === 0 && <p className="card p-4 text-sm text-pos">Todo saldado.</p>}
+        {pending.map((m) => monthCard(m))}
+        {settled.length > 0 && (
+          <details className="card group">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm text-muted">
+              <span><span aria-hidden className="mr-1.5 inline-block transition-transform group-open:rotate-90">›</span>
+                {settled.length === 1 ? "1 mes saldado" : `${settled.length} meses saldados`}</span>
+              <span className="tabular-nums">{formatMoney(settled.reduce((a, m) => a + m.total, 0))}</span>
+            </summary>
+            <div className="space-y-2 border-t p-3">{settled.map((m) => monthCard(m, true))}</div>
+          </details>
+        )}
       </section>
 
       {d.payments.length > 0 && (

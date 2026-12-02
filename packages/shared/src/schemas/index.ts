@@ -213,7 +213,11 @@ export interface PersonLineDto {
   /** Consumo en USD cuyo monto en pesos todavía usa la cotización estimada. */
   estimated?: boolean;
 }
-export interface PersonMonthDto { month: string; total: number; lines: PersonLineDto[] }
+export interface PersonMonthDto {
+  month: string; total: number; lines: PersonLineDto[];
+  /** mes pasado ya cubierto por los pagos (se aplican del mes más viejo al más nuevo) */
+  settled: boolean;
+}
 export interface PersonPaymentDto { id: string; direction: z.infer<typeof paymentDirection>; date: string; amount: number; note: string; accountId: string | null }
 export interface PersonDetailDto extends PersonSummaryDto { months: PersonMonthDto[]; payments: PersonPaymentDto[] }
 
