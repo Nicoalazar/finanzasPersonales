@@ -59,7 +59,7 @@ export const useAddPayment = (personId: string) =>
 export const useDeletePayment = (personId: string) =>
   useInvalidatingMutation((id: string) => api(`/persons/${personId}/payments/${id}`, { method: "DELETE" }));
 export const useAddCharge = (personId: string) =>
-  useInvalidatingMutation((v: { direction: "THEY_OWE" | "I_OWE"; categoryId: string | null; description: string; totalAmount: number; installmentCount: number; firstMonth: string }) =>
+  useInvalidatingMutation((v: { direction: "THEY_OWE" | "I_OWE"; categoryId: string | null; description: string; totalAmount: number; installmentCount: number; firstMonth: string; accountId?: string; date?: string }) =>
     api(`/persons/${personId}/charges`, { method: "POST", json: v }));
 export const useDeleteCharge = (personId: string) =>
   useInvalidatingMutation((id: string) => api(`/persons/${personId}/charges/${id}`, { method: "DELETE" }));

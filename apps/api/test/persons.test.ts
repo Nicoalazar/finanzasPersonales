@@ -124,3 +124,41 @@ describe("lo que otra persona pagó por mí", () => {
     expect((await call("POST", `/api/persons/${tomas}/charges`, { direction: "I_OWE", categoryId: inc, description: "X", totalAmount: 1, firstMonth: "2026-06" })).statusCode).toBe(400);
   });
 });
+
+describe("cargo 'Me debe' con salida de cuenta", () => {
+  let lucia: string;
+  const bal = async () => (await call("GET", "/api/accounts")).json().find((a: any) => a.id === bank).balance;
+  const loanTx = async () => (await call("GET", "/api/transactions?month=2026-08")).json().items.find((t: any) => t.description.startsWith("Préstamo a Lucía"));
+
+  it("descuenta el total de la cuenta en la fecha, sin contar como gasto", async () => {
+    lucia = (await call("POST", "/api/persons", { name: "Lucía" })).json().id;
+    const before = await bal();
+    const r = await call("POST", `/api/persons/${lucia}/charges`, { description: "Préstamo", totalAmount: 20000, installmentCount: 4, firstMonth: "2026-09", accountId: bank, date: "2026-08-15" });
+    expect(r.statusCode).toBe(201);
+    expect(await bal()).toBe(before - 20000);
+    expect(await loanTx()).toMatchObject({ type: "EXPENSE", amount: 20000, categoryId: null, date: "2026-08-15" });
+    const spending = (await call("GET", "/api/spending?month=2026-08")).json();
+    expect(spending.total).toBe(0);
+    const d = (await call("GET", `/api/persons/${lucia}?asOf=2026-09`)).json();
+    expect(d.months[0].lines[0]).toMatchObject({ kind: "CHARGE", amount: 5000, source: "Salió de Banco" });
+  });
+
+  it("el movimiento no se edita suelto y se borra con el cargo", async () => {
+    const tx = await loanTx();
+    expect((await call("PATCH", `/api/transactions/${tx.id}`, { amount: 1 })).statusCode).toBe(409);
+    expect((await call("DELETE", `/api/transactions/${tx.id}`)).statusCode).toBe(409);
+    const before = await bal();
+    const chargeId = (await call("GET", `/api/persons/${lucia}?asOf=2026-09`)).json().months[0].lines[0].refId;
+    expect((await call("DELETE", `/api/persons/${lucia}/charges/${chargeId}`)).statusCode).toBe(204);
+    expect(await loanTx()).toBeUndefined();
+    expect(await bal()).toBe(before + 20000);
+  });
+
+  it("'Pagó por mí' ignora la cuenta; cuenta sin fecha o inexistente es error", async () => {
+    const before = await bal();
+    await call("POST", `/api/persons/${lucia}/charges`, { direction: "I_OWE", description: "Cena", totalAmount: 500, firstMonth: "2026-08", accountId: bank, date: "2026-08-02" });
+    expect(await bal()).toBe(before);
+    expect((await call("POST", `/api/persons/${lucia}/charges`, { description: "X", totalAmount: 1, firstMonth: "2026-08", accountId: bank })).statusCode).toBe(400);
+    expect((await call("POST", `/api/persons/${lucia}/charges`, { description: "X", totalAmount: 1, firstMonth: "2026-08", accountId: "nope", date: "2026-08-02" })).statusCode).toBe(400);
+  });
+});

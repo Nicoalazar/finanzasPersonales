@@ -37,7 +37,7 @@ function Detail({ id }: { id: string }) {
   const delCharge = useDeleteCharge(id);
   const categories = useCategories().data?.filter((c) => c.type === "EXPENSE") ?? [];
   const [pay, setPay] = useState({ direction: "IN" as "IN" | "OUT", date: today(), amount: "", accountId: "", note: "" });
-  const [charge, setCharge] = useState({ direction: "THEY_OWE" as "THEY_OWE" | "I_OWE", categoryId: "", description: "", total: "", count: "1", firstMonth: currentMonth() });
+  const [charge, setCharge] = useState({ direction: "THEY_OWE" as "THEY_OWE" | "I_OWE", categoryId: "", description: "", total: "", count: "1", firstMonth: currentMonth(), accountId: "", date: today() });
   const owe = charge.direction === "I_OWE";
   const payIn = pay.direction === "IN";
   const [showCharge, setShowCharge] = useState(false);
@@ -113,6 +113,7 @@ function Detail({ id }: { id: string }) {
               await addCharge.mutateAsync({
                 direction: charge.direction, categoryId: owe ? charge.categoryId || null : null, description: charge.description,
                 totalAmount: parseNum(charge.total), installmentCount: Math.max(1, Number(charge.count) || 1), firstMonth: charge.firstMonth,
+                ...(!owe && charge.accountId && { accountId: charge.accountId, date: charge.date }),
               });
               setShowCharge(false);
               setCharge({ ...charge, description: "", total: "", count: "1" });
@@ -131,8 +132,16 @@ function Detail({ id }: { id: string }) {
               </select>
             )}
             <label className="text-xs text-muted">{owe ? "Mes" : "Desde"} <input className={field} type="month" value={charge.firstMonth} onChange={(e) => setCharge({ ...charge, firstMonth: e.target.value })} required /></label>
+            {!owe && (
+              <select className={field} value={charge.accountId} onChange={(e) => setCharge({ ...charge, accountId: e.target.value })} aria-label="Cuenta de donde sale">
+                <option value="">No sale de ninguna cuenta</option>
+                {accounts.map((a) => <option key={a.id} value={a.id}>Sale de {a.name}</option>)}
+              </select>
+            )}
+            {!owe && charge.accountId && <input className={field} type="date" value={charge.date} onChange={(e) => setCharge({ ...charge, date: e.target.value })} aria-label="Fecha de la salida" required />}
             <button className="btn-primary">Guardar</button>
             <button type="button" className="text-sm text-muted" onClick={() => setShowCharge(false)}>Cancelar</button>
+            {!owe && <p className="w-full text-xs text-muted">Si le prestaste plata, elegí la cuenta: sale el total ese día (es caja, no gasto) y cuando te pague vuelve como reintegro. Si las cuotas ya las pagás vos por otro lado (ej. un préstamo tuyo que le pasaste), dejá “No sale de ninguna cuenta” o se descuenta dos veces.</p>}
             {owe && <p className="w-full text-xs text-muted">Cuenta como gasto tuyo en esa categoría el mes de cada cuota, aunque no salga de tu cuenta. Cuando le devuelvas la plata, registralo con “Le pagué”.</p>}
           </form>
         )}

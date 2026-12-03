@@ -197,7 +197,11 @@ export const personChargeInput = z.object({
   totalAmount: z.number().finite().positive(),
   installmentCount: z.number().int().min(1).max(60).default(1),
   firstMonth: yearMonth,
-});
+  /** solo para THEY_OWE: cuenta de donde salió la plata (ej. le presté). Sin cuenta no se mueve caja. */
+  accountId: z.string().min(1).nullable().optional(),
+  /** fecha de la salida de la cuenta; requerida si hay cuenta */
+  date: isoDate.optional(),
+}).refine((c) => !c.accountId || !!c.date, { message: "Falta la fecha de la salida", path: ["date"] });
 export const asOfQuery = z.object({ asOf: yearMonth.optional() });
 
 export interface PersonSummaryDto {

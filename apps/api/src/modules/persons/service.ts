@@ -20,7 +20,7 @@ export async function accruals(personId?: string): Promise<Accrual[]> {
       where: { purchase: { shares: { some: personId ? { personId } : {} } } },
       include: { purchase: { include: { shares: true, card: true } } },
     }),
-    prisma.personCharge.findMany({ where: personId ? { personId } : {} }),
+    prisma.personCharge.findMany({ where: personId ? { personId } : {}, include: { transaction: { select: { account: { select: { name: true } } } } } }),
     prisma.cardStatement.findMany({ where: { dueDate: { not: null } }, select: { cardId: true, month: true, dueDate: true } }),
     loadStatementRates(),
     getLedger(),
@@ -51,7 +51,7 @@ export async function accruals(personId?: string): Promise<Accrual[]> {
       out.push({
         personId: c.personId, month: months[idx]!, cents: sign * cents,
         line: {
-          kind: sign < 0 ? "DEBT" : "CHARGE", refId: c.id, description: c.description, source: sign < 0 ? "Pagó por mí" : "Cargo manual",
+          kind: sign < 0 ? "DEBT" : "CHARGE", refId: c.id, description: c.description, source: sign < 0 ? "Pagó por mí" : c.transaction ? `Salió de ${c.transaction.account.name}` : "Cargo manual",
           number: idx + 1, count: c.installmentCount, amount: fromCents(sign * cents),
         },
       }),

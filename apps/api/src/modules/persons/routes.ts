@@ -65,13 +65,27 @@ export async function personRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string } }>("/api/persons/:id/charges", async (req, reply) => {
     const body = parse(personChargeInput, req.body, reply);
     if (!body) return;
-    if (!(await prisma.person.findUnique({ where: { id: req.params.id } }))) return reply.code(404).send({ error: "Persona no encontrada" });
-    const categoryId = body.direction === "I_OWE" ? (body.categoryId ?? null) : null;
+    const person = await prisma.person.findUnique({ where: { id: req.params.id } });
+    if (!person) return reply.code(404).send({ error: "Persona no encontrada" });
+    const { accountId: rawAccount, date, ...data } = body;
+    const owe = body.direction === "I_OWE";
+    const categoryId = owe ? (body.categoryId ?? null) : null;
     if (categoryId) {
       const cat = await prisma.category.findUnique({ where: { id: categoryId } });
       if (!cat || cat.type !== "EXPENSE") return reply.code(400).send({ error: "Categoría inválida" });
     }
-    const c = await prisma.personCharge.create({ data: { ...body, categoryId, personId: req.params.id } });
+    // "Pagó por mí" no sale de mi cuenta: la caja se mueve recién cuando le pago ("Le pagué").
+    const accountId = owe ? null : (rawAccount ?? null);
+    if (accountId && !(await prisma.account.findUnique({ where: { id: accountId } }))) return reply.code(400).send({ error: "Cuenta inexistente" });
+    const label = `Préstamo a ${person.name}: ${body.description}`;
+    const c = await prisma.personCharge.create({
+      data: {
+        ...data, categoryId, personId: person.id,
+        ...(accountId && date && {
+          transaction: { create: { date: toDbDate(date), period: date.slice(0, 7), amount: body.totalAmount, type: "EXPENSE", status: "PAID", description: label, accountId } },
+        }),
+      },
+    });
     return reply.code(201).send({ id: c.id });
   });
 
