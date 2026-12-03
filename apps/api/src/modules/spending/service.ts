@@ -20,7 +20,7 @@ type ByCategory = Map<string | null, number>;
 export async function spendingParts(month: string, cardMonth: string = month) {
   const [txs, installments, shared, rates, debts] = await Promise.all([
     prisma.transaction.findMany({
-      where: { period: month, type: "EXPENSE", statementId: null, sharedExpenseId: null, sharedMonth: null, personPaymentId: null },
+      where: { period: month, type: "EXPENSE", statementId: null, sharedExpenseId: null, sharedMonth: null, personPaymentId: null, personChargeId: null },
       select: { categoryId: true, amount: true, recurringId: true },
     }),
     prisma.cardInstallment.findMany({ where: { month: cardMonth, purchase: { sharedExpenseId: null } }, include: { purchase: { include: { shares: true } } } }),

@@ -127,6 +127,9 @@ model Transaction {
   amountLocked Boolean @default(false)
   personPaymentId String? @unique
   personPayment   PersonPayment? @relation(fields: [personPaymentId], references: [id], onDelete: Cascade)
+  /// Plata que salió de mi cuenta por un cargo "Me debe" (ej. le presté): es caja, no gasto.
+  personChargeId  String? @unique
+  personCharge    PersonCharge? @relation(fields: [personChargeId], references: [id], onDelete: Cascade)
   /// Mi pago de un gasto compartido: sale de caja, pero en categorías cuenta solo mi parte.
   sharedExpenseId String? @unique
   sharedExpense   SharedExpense? @relation(fields: [sharedExpenseId], references: [id], onDelete: Cascade)
@@ -239,6 +242,8 @@ model PersonCharge {
   totalAmount Decimal  @db.Decimal(14, 2)
   installmentCount Int @default(1)
   firstMonth  String
+  /// solo THEY_OWE: salida de mi cuenta (opcional)
+  transaction Transaction?
 }
 
 model PersonPayment {
